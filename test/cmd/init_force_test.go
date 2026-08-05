@@ -1,7 +1,6 @@
 package cmd_test
 
 import (
-	"os/exec"
 	"strings"
 	"testing"
 
@@ -342,9 +341,7 @@ func TestAVHConfigDoesNotRequireForce(t *testing.T) {
 	}
 
 	for _, cfg := range avhConfigs {
-		cmd := exec.Command("git", "config", cfg[0], cfg[1])
-		cmd.Dir = dir
-		if err := cmd.Run(); err != nil {
+		if _, err := testutil.RunGit(t, dir, "config", cfg[0], cfg[1]); err != nil {
 			t.Fatalf("Failed to set %s: %v", cfg[0], err)
 		}
 	}

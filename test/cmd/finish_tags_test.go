@@ -1,9 +1,7 @@
 package cmd_test
 
 import (
-	"bytes"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -47,19 +45,10 @@ func TestFinishFeatureWithTag(t *testing.T) {
 		t.Fatalf("Failed to commit file: %v", err)
 	}
 
-	gitFlowPath := testutil.GitFlowPath()
-
-	// Run git-flow directly with exec.Command to get full control over arguments
-	cmd := exec.Command(gitFlowPath, "feature", "finish", "tagged-feature", "--tag")
-	cmd.Dir = dir
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	err = cmd.Run()
+	output, err = testutil.RunGitFlow(t, dir, "feature", "finish", "tagged-feature", "--tag")
 	if err != nil {
-		t.Fatalf("Failed to finish feature branch: %v\nOutput: %s", err, stdout.String()+stderr.String())
+		t.Fatalf("Failed to finish feature branch: %v\nOutput: %s", err, output)
 	}
-	output = stdout.String() + stderr.String()
 
 	// Verify that a tag was created
 	output, err = testutil.RunGit(t, dir, "tag", "-l")
@@ -109,19 +98,10 @@ func TestFinishReleaseWithCustomTag(t *testing.T) {
 		t.Fatalf("Failed to commit file: %v", err)
 	}
 
-	gitFlowPath := testutil.GitFlowPath()
-
-	// Run git-flow directly
-	cmd := exec.Command(gitFlowPath, "release", "finish", "1.2.0", "--tagname", "v1.2.0-beta")
-	cmd.Dir = dir
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	err = cmd.Run()
+	output, err = testutil.RunGitFlow(t, dir, "release", "finish", "1.2.0", "--tagname", "v1.2.0-beta")
 	if err != nil {
-		t.Fatalf("Failed to finish release branch: %v\nOutput: %s", err, stdout.String()+stderr.String())
+		t.Fatalf("Failed to finish release branch: %v\nOutput: %s", err, output)
 	}
-	output = stdout.String() + stderr.String()
 
 	// Verify that custom tag was created
 	output, err = testutil.RunGit(t, dir, "tag", "-l")
@@ -183,19 +163,10 @@ func TestFinishReleaseWithCustomMessage(t *testing.T) {
 	// Custom message for the tag
 	customMessage := "This is release 1.3.0"
 
-	gitFlowPath := testutil.GitFlowPath()
-
-	// Run git-flow directly
-	cmd := exec.Command(gitFlowPath, "release", "finish", "1.3.0", "--message", customMessage)
-	cmd.Dir = dir
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	err = cmd.Run()
+	output, err = testutil.RunGitFlow(t, dir, "release", "finish", "1.3.0", "--message", customMessage)
 	if err != nil {
-		t.Fatalf("Failed to finish release branch: %v\nOutput: %s", err, stdout.String()+stderr.String())
+		t.Fatalf("Failed to finish release branch: %v\nOutput: %s", err, output)
 	}
-	output = stdout.String() + stderr.String()
 
 	// Verify that the tag was created with the custom message
 	output, err = testutil.RunGit(t, dir, "tag", "-n", "-l", "v1.3.0")
@@ -245,19 +216,10 @@ func TestFinishReleaseWithNoTag(t *testing.T) {
 		t.Fatalf("Failed to commit file: %v", err)
 	}
 
-	gitFlowPath := testutil.GitFlowPath()
-
-	// Run git-flow directly
-	cmd := exec.Command(gitFlowPath, "release", "finish", "1.4.0", "--notag")
-	cmd.Dir = dir
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	err = cmd.Run()
+	output, err = testutil.RunGitFlow(t, dir, "release", "finish", "1.4.0", "--notag")
 	if err != nil {
-		t.Fatalf("Failed to finish release branch: %v\nOutput: %s", err, stdout.String()+stderr.String())
+		t.Fatalf("Failed to finish release branch: %v\nOutput: %s", err, output)
 	}
-	output = stdout.String() + stderr.String()
 
 	// Verify that no tag was created
 	output, err = testutil.RunGit(t, dir, "tag", "-l")
@@ -373,19 +335,10 @@ func TestFinishReleaseWithMessageFile(t *testing.T) {
 		t.Fatalf("Failed to create tag message file: %v", err)
 	}
 
-	gitFlowPath := testutil.GitFlowPath()
-
-	// Run git-flow directly
-	cmd := exec.Command(gitFlowPath, "release", "finish", "1.5.0", "--messagefile", tagMessageFilePath)
-	cmd.Dir = dir
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	err = cmd.Run()
+	output, err = testutil.RunGitFlow(t, dir, "release", "finish", "1.5.0", "--messagefile", tagMessageFilePath)
 	if err != nil {
-		t.Fatalf("Failed to finish release branch: %v\nOutput: %s", err, stdout.String()+stderr.String())
+		t.Fatalf("Failed to finish release branch: %v\nOutput: %s", err, output)
 	}
-	output = stdout.String() + stderr.String()
 
 	// Verify that the tag was created
 	output, err = testutil.RunGit(t, dir, "tag", "-l")
@@ -620,19 +573,12 @@ func TestFinishNotagFromCLI(t *testing.T) {
 		t.Fatalf("Failed to commit file: %v", err)
 	}
 
-	gitFlowPath := testutil.GitFlowPath()
-
 	// Finish with --notag to override the config
-	cmd := exec.Command(gitFlowPath, "release", "finish", "2.1.0", "--notag")
-	cmd.Dir = dir
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	err = cmd.Run()
+	output, err = testutil.RunGitFlow(t, dir, "release", "finish", "2.1.0", "--notag")
 	if err != nil {
-		t.Fatalf("Failed to finish release: %v\nOutput: %s", err, stdout.String()+stderr.String())
+		t.Fatalf("Failed to finish release: %v\nOutput: %s", err, output)
 	}
-	t.Logf("Command output: %s", stdout.String()+stderr.String())
+	t.Logf("Command output: %s", output)
 
 	// Check that no tag was created (CLI --notag should override config)
 	tagList, err := testutil.RunGit(t, dir, "tag", "-l")
