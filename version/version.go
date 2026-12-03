@@ -1,15 +1,14 @@
 package version
 
-// Version information
-const (
-	// Version is the current version of git-flow-next
-	Version = "2.1.0"
+// Version is the current version of git-flow-next.
+const Version = "2.1.0"
 
-	// BuildTime will be injected during build
-	BuildTime = ""
+var (
+	// BuildTime is set by the linker for release builds.
+	BuildTime string
 
-	// GitCommit will be injected during build
-	GitCommit = ""
+	// GitCommit is set by the linker for release builds.
+	GitCommit string
 )
 
 // GetVersionInfo returns a formatted version string

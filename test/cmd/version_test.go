@@ -1,7 +1,10 @@
 package cmd_test
 
 import (
+	"os/exec"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"testing"
 
 	"github.com/gittower/git-flow-next/test/testutil"
@@ -54,6 +57,43 @@ func TestVersionOutputFormat(t *testing.T) {
 	assertVersionOutput(t, stdout)
 	if stderr != "" {
 		t.Errorf("Expected empty stderr, got %q", stderr)
+	}
+}
+
+// TestVersionShowsBuildMetadata verifies a stamped binary reports its build date and commit.
+// Steps:
+// 1. Builds git-flow with fixed values for the linker flags used by the release build
+// 2. Runs git flow version through Git with the stamped binary in its search path
+// 3. Verifies the version line comes first, followed by the two stamped values
+func TestVersionShowsBuildMetadata(t *testing.T) {
+	t.Parallel()
+
+	const (
+		buildTime = "2026-01-02 03:04:05"
+		gitCommit = "1234abc"
+	)
+
+	binDir := t.TempDir()
+	binary := filepath.Join(binDir, "git-flow")
+	if runtime.GOOS == "windows" {
+		binary += ".exe"
+	}
+
+	flags := "-X 'github.com/gittower/git-flow-next/version.BuildTime=" + buildTime +
+		"' -X github.com/gittower/git-flow-next/version.GitCommit=" + gitCommit
+	build := exec.Command("go", "build", "-ldflags", flags, "-o", binary, "github.com/gittower/git-flow-next")
+	if output, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("Failed to build git-flow with metadata: %v\nOutput: %s", err, output)
+	}
+
+	output, err := testutil.RunGitWithEnv(t, binDir, []string{"GIT_EXEC_PATH=" + binDir}, "flow", "version")
+	if err != nil {
+		t.Fatalf("Failed to run git flow version: %v\nOutput: %s", err, output)
+	}
+
+	want := expectedVersionLine + "Build date: " + buildTime + "\nGit commit: " + gitCommit + "\n"
+	if output != want {
+		t.Errorf("Expected stamped version output %q, got %q", want, output)
 	}
 }
 

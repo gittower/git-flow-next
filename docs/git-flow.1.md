@@ -45,7 +45,7 @@ This implementation maintains compatibility with existing git-flow repositories 
 : Print a shell script that lets git-flow change your shell's working directory when a command navigates. See **git-flow-shell-init**(1).
 
 **version**
-: Show version information. Prints `<version> (git-flow-next)`, so tooling that parses the first whitespace-separated token reads a bare version number.
+: Show version information. The first line is `<version> (git-flow-next)`, so tooling that parses the first whitespace-separated token reads a bare version number. Release builds also print `Build date:` (UTC) and `Git commit:` when those values are embedded.
 
 ### Topic Branch Commands
 
