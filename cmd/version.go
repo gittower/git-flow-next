@@ -4,14 +4,12 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
+
+	"github.com/gittower/git-flow-next/version"
 )
 
-// Version information
-var (
-	Version   = "2.1.0"
-	BuildDate = "unknown"
-	GitCommit = "unknown"
-)
+// Version is the version displayed by the version command.
+var Version = "2.1.0"
 
 var versionCmd = &cobra.Command{
 	Use:   "version",
@@ -23,11 +21,11 @@ var versionCmd = &cobra.Command{
 		// shape git-flow-avh uses ("1.12.3 (AVH Edition)"), so tooling that
 		// parses the first whitespace-separated token works unchanged.
 		fmt.Printf("%s (git-flow-next)\n", Version)
-		if BuildDate != "unknown" {
-			fmt.Printf("Build date: %s\n", BuildDate)
+		if version.BuildTime != "" {
+			fmt.Printf("Build date: %s\n", version.BuildTime)
 		}
-		if GitCommit != "unknown" {
-			fmt.Printf("Git commit: %s\n", GitCommit)
+		if version.GitCommit != "" {
+			fmt.Printf("Git commit: %s\n", version.GitCommit)
 		}
 	},
 }
