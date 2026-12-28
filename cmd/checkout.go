@@ -82,10 +82,7 @@ func executeCheckout(repo *git.Repo, branchType string, nameOrPrefix string, opt
 	}
 
 	// Construct full branch name
-	fullBranchName := nameOrPrefix
-	if branchConfig.Prefix != "" {
-		fullBranchName = branchConfig.Prefix + nameOrPrefix
-	}
+	fullBranchName, _ := qualifyTopicBranchName(repo, branchConfig.Prefix, nameOrPrefix)
 
 	// Check if branch exists
 	err = repo.BranchExists(fullBranchName)
@@ -97,7 +94,7 @@ func executeCheckout(repo *git.Repo, branchType string, nameOrPrefix string, opt
 		}
 
 		matches := []string{}
-		prefix := branchConfig.Prefix + nameOrPrefix
+		prefix, _ := normalizeTopicBranchName(branchConfig.Prefix, nameOrPrefix)
 		for _, branch := range branches {
 			if strings.HasPrefix(branch, prefix) {
 				matches = append(matches, branch)

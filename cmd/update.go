@@ -122,8 +122,7 @@ func executeUpdate(repo *git.Repo, branchType string, name string, useRebase, co
 			if !ok {
 				return &errors.InvalidBranchTypeError{BranchType: branchType}
 			}
-			branchName = branchConfig.Prefix + name
-			shortName = name
+			branchName, shortName = qualifyTopicBranchName(repo, branchConfig.Prefix, name)
 		}
 	} else {
 		// No branch type specified, use provided branch name or current branch

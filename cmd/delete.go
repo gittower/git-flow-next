@@ -50,11 +50,8 @@ func executeDelete(repo *git.Repo, branchType string, name string, force *bool, 
 		return &errors.InvalidBranchTypeError{BranchType: branchType}
 	}
 
-	// Construct full branch name
-	fullBranchName := name
-	if branchConfig.Prefix != "" {
-		fullBranchName = branchConfig.Prefix + name
-	}
+	// Resolve the full branch name; the name may already carry the prefix
+	fullBranchName, name := qualifyTopicBranchName(repo, branchConfig.Prefix, name)
 
 	// Check if branch exists
 	err = repo.BranchExists(fullBranchName)
