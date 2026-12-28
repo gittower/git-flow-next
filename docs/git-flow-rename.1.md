@@ -16,6 +16,8 @@ Rename a topic branch to a new name while preserving its Git history and maintai
 
 The rename operation updates the local branch name and can optionally update remote tracking branches.
 
+For a branch created with a note anchor, rename records the new branch identity without rewriting the anchor commit or changing the user's note. The identity is carried in `refs/notes/gitflow-branches` and is synchronized with the notes when the branch is published or tracked.
+
 ## ARGUMENTS
 
 *topic*

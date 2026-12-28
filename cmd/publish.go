@@ -118,7 +118,7 @@ func publish(repo *git.Repo, branchType string, name string, cliPushOptions []st
 
 	// Run publish operation wrapped with hooks
 	return hooks.WithHooks(repo, branchType, hooks.HookActionPublish, hookCtx, func() error {
-		return executePublish(repo, fullBranchName, shortName, branchType, remote, pushOptions)
+		return executePublish(repo, fullBranchName, shortName, branchType, branchConfig.Parent, remote, pushOptions)
 	})
 }
 
@@ -149,7 +149,7 @@ func resolvePushOptions(repo *git.Repo, cfg *config.Config, branchType string, c
 }
 
 // executePublish performs the actual publish operation (called within hooks wrapper)
-func executePublish(repo *git.Repo, fullBranchName, shortName, branchType, remote string, pushOptions []string) error {
+func executePublish(repo *git.Repo, fullBranchName, shortName, branchType, parent, remote string, pushOptions []string) error {
 	// Fetch to get latest remote refs
 	fmt.Printf("Fetching from '%s'...\n", remote)
 	if err := repo.Fetch(remote); err != nil {
@@ -164,6 +164,21 @@ func executePublish(repo *git.Repo, fullBranchName, shortName, branchType, remot
 			BranchName: fullBranchName,
 		}
 	}
+	hasCandidate, err := repo.HasNoteAnchorCandidate(fullBranchName, parent)
+	if err != nil {
+		return err
+	}
+	hasNote := false
+	if hasCandidate {
+		if err := repo.FetchNotes(remote); err != nil {
+			return err
+		}
+		anchor, err := repo.NoteAnchor(fullBranchName, parent)
+		if err != nil {
+			return err
+		}
+		hasNote = anchor != ""
+	}
 
 	// Push the branch to remote with tracking
 	fmt.Printf("Publishing '%s' to '%s'...\n", fullBranchName, remote)
@@ -171,6 +186,11 @@ func executePublish(repo *git.Repo, fullBranchName, shortName, branchType, remot
 		return &errors.GitError{
 			Operation: fmt.Sprintf("push branch '%s' to '%s'", fullBranchName, remote),
 			Err:       err,
+		}
+	}
+	if hasNote {
+		if err := repo.PushNotes(remote); err != nil {
+			return fmt.Errorf("branch published, but notes synchronization failed: %w", err)
 		}
 	}
 

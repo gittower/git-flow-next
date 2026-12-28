@@ -745,7 +745,19 @@ func (r *Repo) MergeWithMessage(branchName string, message string, noFF bool, ff
 
 // Commit creates a commit with the given message
 func (r *Repo) Commit(message string, noVerify bool) error {
+	return r.commit(message, noVerify, false)
+}
+
+// CommitAllowEmpty allows a note-only squash to leave a commit for the note.
+func (r *Repo) CommitAllowEmpty(message string, noVerify bool) error {
+	return r.commit(message, noVerify, true)
+}
+
+func (r *Repo) commit(message string, noVerify, allowEmpty bool) error {
 	args := []string{"commit", "-m", message}
+	if allowEmpty {
+		args = append(args, "--allow-empty")
+	}
 	if noVerify {
 		args = append(args, "--no-verify")
 	}
@@ -775,6 +787,15 @@ func (r *Repo) RebaseContinue() error {
 
 // MergeSquashWithMessage performs a squash merge with a custom commit message
 func (r *Repo) MergeSquashWithMessage(branchName string, message string, noVerify bool) error {
+	return r.mergeSquashWithMessage(branchName, message, noVerify, false)
+}
+
+// MergeSquashAllowEmpty also records note-only branches with no file changes.
+func (r *Repo) MergeSquashAllowEmpty(branchName string, message string, noVerify bool) error {
+	return r.mergeSquashWithMessage(branchName, message, noVerify, true)
+}
+
+func (r *Repo) mergeSquashWithMessage(branchName string, message string, noVerify, allowEmpty bool) error {
 	args := []string{"merge", "--squash"}
 	if noVerify {
 		args = append(args, "--no-verify")
@@ -791,6 +812,9 @@ func (r *Repo) MergeSquashWithMessage(branchName string, message string, noVerif
 
 	// Commit the squashed changes with custom message
 	commitArgs := []string{"commit", "-m", message}
+	if allowEmpty {
+		commitArgs = append(commitArgs, "--allow-empty")
+	}
 	if noVerify {
 		commitArgs = append(commitArgs, "--no-verify")
 	}

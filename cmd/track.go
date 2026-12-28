@@ -90,12 +90,12 @@ func track(repo *git.Repo, branchType string, name string) error {
 
 	// Run track operation wrapped with hooks
 	return hooks.WithHooks(repo, branchType, hooks.HookActionTrack, hookCtx, func() error {
-		return executeTrack(repo, fullBranchName, remote)
+		return executeTrack(repo, fullBranchName, branchConfig.Parent, remote)
 	})
 }
 
 // executeTrack performs the actual track operation (called within hooks wrapper)
-func executeTrack(repo *git.Repo, fullBranchName, remote string) error {
+func executeTrack(repo *git.Repo, fullBranchName, parent, remote string) error {
 	// Fetch from remote to ensure we have latest refs
 	fmt.Printf("Fetching from '%s'...\n", remote)
 	if err := repo.Fetch(remote); err != nil {
@@ -119,6 +119,15 @@ func executeTrack(repo *git.Repo, fullBranchName, remote string) error {
 		return &errors.GitError{
 			Operation: fmt.Sprintf("create tracking branch '%s'", fullBranchName),
 			Err:       err,
+		}
+	}
+	hasCandidate, err := repo.HasNoteAnchorCandidate(fullBranchName, parent)
+	if err != nil {
+		return err
+	}
+	if hasCandidate {
+		if err := repo.FetchNotes(remote); err != nil {
+			return fmt.Errorf("branch tracked, but notes synchronization failed: %w", err)
 		}
 	}
 

@@ -33,6 +33,11 @@ Many command options intentionally have no Layer 1 equivalent — they exist onl
 | `gitflow.origin` | Remote name to use for operations | `origin` | `upstream` |
 | `gitflow.remote` | Alias for `gitflow.origin` | `origin` | `upstream` |
 | `gitflow.worktreePath` | Path template for a branch's worktree. Supports `{{ repo }}`, `{{ branch }}`, `{{ branchName }}`, `{{ topicType }}` (spaced or unspaced), expands a leading `~`, resolves a relative template against the main worktree root, and always yields an absolute path | `../{{ repo }}-worktrees/{{ branch }}` | `~/worktrees/{{ topicType }}/{{ branchName }}` |
+| `gitflow.notes.enabled` | Enable note anchors for newly started topic branches | `false` | `true` |
+| `gitflow.notes.template` | File used to populate an initial note; relative to the current worktree root | `.git/gitflow/notes-template` under the common Git directory, if present | `.gitflow-note-template` |
+| `gitflow.branch.<type>.note` | Override the global note default for a topic branch type | inherited | `true` |
+
+The `--note` and `--no-note` start flags override these defaults. See [git-flow-start(1)](docs/git-flow-start.1.md) for note creation, and [git-flow-finish(1)](docs/git-flow-finish.1.md) for preservation.
 
 `gitflow.worktree.<branch>.managed` is **not** a setting: it is repository-local state git-flow writes when it creates a worktree, so later commands can tell its own worktrees from the user's. It is carried to the new name when the branch is renamed, and cleared when git-flow removes the worktree. It is excluded from the shared-config set and never reaches a committed `.gitflow`. See [git-flow-worktree(1)](docs/git-flow-worktree.1.md).
 

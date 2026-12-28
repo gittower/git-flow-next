@@ -14,6 +14,8 @@ git-flow-finish - Complete and merge topic branches
 
 Complete a topic branch by merging it to its parent branch according to the configured merge strategy. This command works with any topic branch type (feature, release, hotfix, support, or custom types).
 
+For a branch started with a note anchor, rebase finish copies its note to the rewritten anchor, and squash finish copies it to the resulting squash commit. The original note remains. With fetching enabled, remote notes are merged before finish; when finish pushes branches or a tag, it also pushes notes without forcing. Notes conflicts are reported instead of overwriting another note.
+
 The finish operation follows a strict state machine with these steps:
 1. **Merge**: Merges the topic branch to its parent branch using the configured upstream strategy
 2. **Create Tag**: Optionally creates and signs tags (if configured)

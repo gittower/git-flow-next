@@ -6,7 +6,7 @@ git-flow-start - Create a topic branch, checked out or in its own worktree
 
 ## SYNOPSIS
 
-**git-flow** *topic* **start** [*name*] [*base*] [**--worktree**|**--no-worktree**] [**--worktree-path** *path*] [**--no-cd**] [**--quiet**] [*options*]
+**git-flow** *topic* **start** [*name*] [*base*] [**--note**|**--no-note**] [**--worktree**|**--no-worktree**] [**--worktree-path** *path*] [**--no-cd**] [**--quiet**] [*options*]
 
 ## DESCRIPTION
 
@@ -16,7 +16,7 @@ The new branch is created from the configured starting point for the topic branc
 
 With **--worktree** — or a branch type whose `gitflow.branch.<type>.worktree` default is true — the branch is created **without being checked out here** and a worktree is created for it instead. The current worktree's HEAD is unchanged, because Git allows a branch to be checked out in only one worktree at a time. See **WORKTREES** below.
 
-By default, start fetches from the remote before creating the branch, so its remote-tracking refs are current first. (The branch is still created from the configured local start point; the fetch refreshes remote-tracking refs but does not fast-forward that start point.) Opt out with **--no-fetch** or by setting `gitflow.<type>.start.fetch false`. If no remote is configured, the fetch is skipped silently, and a fetch failure is a non-fatal warning — the branch is still created (start has no sync gate).
+By default, start fetches from the remote before creating the branch, so its remote-tracking refs are current first. (The branch is still created from the configured local start point; the fetch refreshes remote-tracking refs but does not fast-forward that start point.) Opt out with **--no-fetch** or by setting `gitflow.<type>.start.fetch false`. If no remote is configured, the fetch is skipped silently, and a branch-ref fetch failure is a non-fatal warning — the branch is still created (start has no sync gate). A separate notes synchronization failure for a note-enabled branch stops the command.
 
 ## ARGUMENTS
 
@@ -36,6 +36,12 @@ By default, start fetches from the remote before creating the branch, so its rem
 
 **--no-fetch**
 : Don't fetch from remote before creating branch. Use this to opt out of the default fetch. Overrides git config setting `gitflow.<type>.start.fetch`.
+
+**--note**
+: Create an empty commit to anchor a branch note. Overrides the global and branch-type note defaults.
+
+**--no-note**
+: Do not create a note anchor, even when configuration enables one. Overrides the global and branch-type note defaults.
 
 **--worktree**, **-w**
 : Create a worktree for the new branch instead of checking the branch out here. The worktree is created at the path the **gitflow.worktreePath** template computes and is recorded as git-flow-created. Overrides git config setting `gitflow.branch.<type>.worktree`.
@@ -65,6 +71,18 @@ The worktree's path comes from the **gitflow.worktreePath** template unless **--
 The target path is validated early — after the version filter, which may rewrite the branch name and therefore the path, but **before** the fetch and before the `pre-flow-<type>-start` hook — so a command that cannot succeed leaves no branch, no worktree and no provenance marker behind. A `filter-flow-<type>-start-version` hook is the one thing that has already run at that point, so a filter with side effects of its own will have had them. One consequence is worth knowing: when the target path is occupied **and** the branch already exists, the occupied path is what you are told about (exit status **6**), not the existing branch. Clear the path first.
 
 If worktree creation fails *after* the branch was created — a full disk, a permission problem, a race — the **branch is kept** and the failure is reported. Nothing deletes a branch on an error path. Retry with **git flow worktree add** *branch* once the cause is fixed.
+
+## BRANCH NOTES
+
+Notes are opt-in. `--note`, `gitflow.notes.enabled`, or `gitflow.branch.<type>.note` creates an empty anchor commit on the new branch, including when a worktree is created. The branch-type setting overrides the global setting, and the command-line flag overrides both. Notes are not added retroactively to existing branches.
+
+If `gitflow.notes.template` names a file, its contents become the initial note on the anchor. Relative paths are resolved against the current worktree root. Without that setting, the optional default is `gitflow/notes-template` under Git's common repository directory (normally `.git/gitflow/notes-template`). A missing default is fine; a missing explicitly configured file is an error. Without a template there is no note yet: use `git notes add <anchor-commit>` to add one.
+
+Notes use `refs/notes/commits`. When fetching is enabled, start also merges the remote notes before creating a note-enabled branch. A notes-merge failure stops start and reports how to resolve it. Notes are shared data when pushed; do not put secrets in them.
+
+When a note-enabled branch is renamed, git-flow records its current name separately in `refs/notes/gitflow-branches`; that ref is synchronized along with the notes. As with other branch history, raw Git operations outside git-flow are not automatically synchronized by git-flow.
+
+If a notes merge conflicts, resolve it with the `git notes --ref=<ref> merge --commit` or `--abort` command named in the error, then retry the Git Flow command. Note synchronization never force-pushes. If preserving a note after a rebase or squash encounters a different note at the destination, resolve that conflict and run the interrupted Git Flow command with **--continue**.
 
 ## BRANCH NAMING
 
