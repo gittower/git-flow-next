@@ -12,6 +12,7 @@ import (
 // initialize git-flow via the binary. Set GIT_FLOW_PATH to test a specific
 // prebuilt binary instead.
 func TestMain(m *testing.M) {
+	testutil.IsolateGitConfig()
 	cleanup, err := testutil.BuildGitFlow()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to build git-flow binary: %v\n", err)

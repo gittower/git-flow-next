@@ -18,13 +18,14 @@ For general testing conventions and patterns, see [TESTING_GUIDELINES.md](TESTIN
 
 All tests use temporary Git repositories created through test utilities.
 
-Git commands run by the test utilities are hermetic by default. They do not
-read the developer's global or system Git configuration, including signing,
-hooks, aliases, credential helpers, filters, or other interactive settings.
-Repository-local configuration written by a test is still used. To test a
-specific global or system scope, create a temporary config file and pass it
-through `RunGitWithEnv` or `RunGitFlowWithEnv`; never point a test at the real
-user or system config. Signing tests should also use a temporary `GNUPGHOME`.
+Test packages that use Git call `testutil.IsolateGitConfig` from `TestMain`.
+Their Git commands do not read the developer's global or system Git
+configuration, including signing settings. Repository-local configuration
+written by a test is still used. To test a specific global or system scope,
+create a temporary config file and pass it through `RunGitWithEnv` or
+`RunGitFlowWithEnv`; never point a test at the real user or system config.
+Signing tests must also use a temporary `GNUPGHOME`. Other inherited environment
+variables are not generally isolated.
 
 ```go
 func TestExample(t *testing.T) {

@@ -646,6 +646,12 @@ func TestInitWithGlobalScope(t *testing.T) {
 	if localVersion != "" {
 		t.Errorf("Expected gitflow.version to NOT be in local config, got: %s", localVersion)
 	}
+
+	// A later workflow must be able to use the system-scoped configuration,
+	// not merely write it during initialization.
+	if output, err := runGitFlowWithEnv(t, dir, env, "feature", "start", "system-scope"); err != nil {
+		t.Fatalf("Feature start could not use system configuration: %v\nOutput: %s", err, output)
+	}
 }
 
 // TestInitWithFileScope tests that --file flag stores config in the specified file.
@@ -803,6 +809,13 @@ func TestInitWithSystemScope(t *testing.T) {
 	version := getGitConfigFromFile(t, systemConfigFile, "gitflow.version")
 	if version != "1.0" {
 		t.Errorf("Expected gitflow.version in system config to be '1.0', got: %s", version)
+	}
+
+	// System-scoped configuration must also participate in normal Git reads;
+	// writing the file alone would not establish that git-flow can use it.
+	output, err = testutil.RunGitWithEnv(t, dir, env, "config", "--get", "gitflow.version")
+	if err != nil || strings.TrimSpace(output) != "1.0" {
+		t.Fatalf("System configuration was not visible to Git: %v\nOutput: %s", err, output)
 	}
 
 	// Verify config is NOT in local scope

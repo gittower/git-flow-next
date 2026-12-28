@@ -15,8 +15,6 @@ import (
 var gitFlowPath string
 
 func init() {
-	installHermeticGitEnvironment()
-
 	// Check for GIT_FLOW_PATH environment variable first
 	if envPath := os.Getenv("GIT_FLOW_PATH"); envPath != "" {
 		gitFlowPath = envPath
@@ -35,11 +33,9 @@ func init() {
 	gitFlowPath = filepath.Join(wd, "git-flow")
 }
 
-// installHermeticGitEnvironment runs before package tests begin and prevents
-// Git commands made directly by production code under test from reading the
-// developer's configuration. The test process is short-lived, so changing its
-// environment here cannot affect the parent shell or other test processes.
-func installHermeticGitEnvironment() {
+// IsolateGitConfig prevents test processes and their children from inheriting
+// the developer's Git configuration. Call it from TestMain before running tests.
+func IsolateGitConfig() {
 	for _, entry := range os.Environ() {
 		key, _, ok := strings.Cut(entry, "=")
 		if ok && isGitConfigEnvironmentKey(key) {
@@ -49,7 +45,6 @@ func installHermeticGitEnvironment() {
 
 	_ = os.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	_ = os.Setenv("GIT_CONFIG_SYSTEM", os.DevNull)
-	_ = os.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	_ = os.Setenv("GIT_EDITOR", ":")
 	_ = os.Setenv("GIT_TERMINAL_PROMPT", "0")
 	_ = os.Setenv("GIT_PAGER", "cat")
@@ -64,31 +59,6 @@ func isGitConfigEnvironmentKey(key string) bool {
 		key == "GIT_CONFIG_NOSYSTEM" ||
 		strings.HasPrefix(key, "GIT_CONFIG_KEY_") ||
 		strings.HasPrefix(key, "GIT_CONFIG_VALUE_")
-}
-
-// hermeticGitEnvironment removes inherited Git configuration selectors and
-// applies deterministic defaults. Explicit env entries are appended last so a
-// test can intentionally opt into a custom global or system config.
-func hermeticGitEnvironment(base, extra []string) []string {
-	env := make([]string, 0, len(base)+len(extra)+5)
-	for _, entry := range base {
-		key, _, ok := strings.Cut(entry, "=")
-		if ok && isGitConfigEnvironmentKey(key) {
-			continue
-		}
-		env = append(env, entry)
-	}
-
-	env = append(env,
-		"GIT_CONFIG_GLOBAL="+os.DevNull,
-		"GIT_CONFIG_SYSTEM="+os.DevNull,
-		"GIT_CONFIG_NOSYSTEM=1",
-		"GIT_EDITOR=:",
-		"GIT_TERMINAL_PROMPT=0",
-		"GIT_PAGER=cat",
-	)
-	env = append(env, extra...)
-	return env
 }
 
 // BuildGitFlow compiles the git-flow binary into a temporary directory and
@@ -161,7 +131,8 @@ func RunGit(t *testing.T, dir string, args ...string) (string, error) {
 func RunGitWithEnv(t *testing.T, dir string, env []string, args ...string) (string, error) {
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
-	cmd.Env = hermeticGitEnvironment(os.Environ(), env)
+	cmd.Env = append(os.Environ(), env...)
+	cmd.Env = append(cmd.Env, "GIT_EDITOR=:")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return string(output), fmt.Errorf("git command failed: %w\nOutput: %s", err, output)
@@ -171,7 +142,7 @@ func RunGitWithEnv(t *testing.T, dir string, env []string, args ...string) (stri
 
 // gitFlowEnv assembles the environment for a git-flow subprocess.
 //
-// Order matters: the hermetic Git environment, then an empty GIT_FLOW_CD_FILE,
+// Order matters: the test process environment, then an empty GIT_FLOW_CD_FILE,
 // then the caller's extra env, then GIT_EDITOR=: last.
 // exec dedups env keeping the FINAL value of a key, so:
 //   - the ambient GIT_FLOW_CD_FILE of a developer who exported the variable is
@@ -182,8 +153,7 @@ func RunGitWithEnv(t *testing.T, dir string, env []string, args ...string) (stri
 //     value comes after the neutralizing one;
 //   - GIT_EDITOR=: comes last so caller env can never make git interactive.
 func gitFlowEnv(env []string) []string {
-	full := hermeticGitEnvironment(os.Environ(), nil)
-	full = append(full, "GIT_FLOW_CD_FILE=")
+	full := append(os.Environ(), "GIT_FLOW_CD_FILE=")
 	full = append(full, env...)
 	return append(full, "GIT_EDITOR=:")
 }

@@ -290,21 +290,19 @@ Available in `test/testutil/git.go`:
 
 ### Git Configuration Isolation
 
-The `testutil` package installs a hermetic Git environment before tests begin.
-Every Git subprocess launched by `RunGit`, `RunGitWithEnv`, `RunGitFlow`, and
-the input variants ignores the developer's global and system configuration:
+Each test package that uses Git must call `testutil.IsolateGitConfig()` in
+`TestMain` before running tests. Git commands in the test process and its
+children then ignore the developer's global and system configuration:
 
 - `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_SYSTEM` point to the platform null device
-- `GIT_CONFIG_NOSYSTEM=1` disables system configuration
 - inherited Git config injection variables are removed
 - editor, pager, and terminal-prompt behavior is non-interactive
 
-The same process environment is inherited by Git commands launched internally
-by the production code under test. This setup happens during package
-initialization, before test execution starts, and is never restored or changed
-while tests are running. It is therefore safe for parallel tests and cannot
-modify the parent shell, the developer's Git configuration, or the developer's
-GPG keyring.
+Git commands launched internally by the production code under test inherit
+the same defaults. Setup happens before tests run and does not change the
+parent shell or the developer's Git configuration. It does not isolate all
+environment variables or prevent an explicitly signed operation from using
+the inherited GPG home.
 
 Repository-local configuration remains available and should be the default way
 to configure a test. Tests that specifically need a global or system scope must
@@ -317,11 +315,11 @@ output, err := testutil.RunGitWithEnv(t, dir, env, "config", "--global", "exampl
 ```
 
 Use `RunGitFlowWithEnv` or `RunGitFlowWithInputAndEnv` for the equivalent
-git-flow case. To opt into a temporary system config as well, include
-`GIT_CONFIG_NOSYSTEM=0` in the explicit environment. Explicit signing tests should configure signing locally or pass
-an ephemeral `GNUPGHOME`; they must not alter the real global Git config or
-GPG home. Do not use `os.Setenv`, `os.Unsetenv`, or `os.Chdir` during test
-execution.
+git-flow case. A temporary system config can similarly be selected with
+`GIT_CONFIG_SYSTEM`. Explicit signing tests must configure signing locally
+and pass an ephemeral `GNUPGHOME` to each signing subprocess; they must not
+alter the real global Git config or GPG home. Do not use `os.Setenv`,
+`os.Unsetenv`, or `os.Chdir` during test execution.
 
 For detailed examples of creating merge conflicts, setting up remotes, and verifying Git states, see [GIT_TEST_SCENARIOS.md](GIT_TEST_SCENARIOS.md).
 
