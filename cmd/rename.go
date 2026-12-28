@@ -51,12 +51,8 @@ func executeRename(repo *git.Repo, branchType string, oldName string, newName st
 	}
 
 	// Construct full branch names
-	oldFullBranchName := oldName
-	newFullBranchName := newName
-	if branchConfig.Prefix != "" {
-		oldFullBranchName = branchConfig.Prefix + oldName
-		newFullBranchName = branchConfig.Prefix + newName
-	}
+	oldFullBranchName, _ := qualifyTopicBranchName(repo, branchConfig.Prefix, oldName)
+	newFullBranchName, _ := normalizeTopicBranchName(branchConfig.Prefix, newName)
 
 	// Check if old branch exists
 	err = repo.BranchExists(oldFullBranchName)
