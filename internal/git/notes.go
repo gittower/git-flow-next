@@ -10,10 +10,14 @@ import (
 
 const branchNoteRef = "refs/notes/gitflow-branches"
 
+func noteAnchorSubject(branch string) string {
+	return "docs(note): branch " + branch + " initial commit"
+}
+
 // CreateNoteAnchor creates a discoverable empty commit without committing staged
 // changes, then attaches the optional template to that commit.
 func (r *Repo) CreateNoteAnchor(branch, template string) error {
-	cmd := r.gitCmd("commit", "--allow-empty", "--only", "-m", "git-flow note: "+branch)
+	cmd := r.gitCmd("commit", "--allow-empty", "--only", "-m", noteAnchorSubject(branch))
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("create note anchor: %w: %s", err, out)
 	}
@@ -42,7 +46,7 @@ func (r *Repo) noteAnchorCandidates(branch, parent string) ([][2]string, error) 
 	var candidates [][2]string
 	for _, line := range strings.Split(string(out), "\n") {
 		fields := strings.SplitN(line, "\x00", 2)
-		if len(fields) == 2 && strings.HasPrefix(fields[1], "git-flow note: ") {
+		if len(fields) == 2 && strings.HasPrefix(fields[1], "docs(note): branch ") && strings.HasSuffix(fields[1], " initial commit") {
 			candidates = append(candidates, [2]string{fields[0], fields[1]})
 		}
 	}
@@ -68,7 +72,7 @@ func (r *Repo) NoteAnchor(branch, parent string) (string, error) {
 		return "", err
 	}
 	for _, candidate := range candidates {
-		name := strings.TrimPrefix(candidate[1], "git-flow note: ")
+		name := strings.TrimSuffix(strings.TrimPrefix(candidate[1], "docs(note): branch "), " initial commit")
 		if blob := metadata[candidate[0]]; blob != "" {
 			cmd := r.gitCmd("cat-file", "blob", blob)
 			out, err := cmd.CombinedOutput()

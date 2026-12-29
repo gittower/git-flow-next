@@ -28,6 +28,10 @@ func TestStartWithNoteTemplate(t *testing.T) {
 	if err != nil || strings.TrimSpace(parents) != "1" {
 		t.Fatalf("expected one anchor commit: %v\n%s", err, parents)
 	}
+	subject, err := testutil.RunGit(t, dir, "log", "-1", "--format=%s", "feature/example")
+	if err != nil || strings.TrimSpace(subject) != "docs(note): branch feature/example initial commit" {
+		t.Fatalf("unexpected anchor commit subject: %v\n%s", err, subject)
+	}
 	diff, err := testutil.RunGit(t, dir, "diff", "--stat", "develop", "feature/example")
 	if err != nil || strings.TrimSpace(diff) != "" {
 		t.Fatalf("anchor must not change files: %v\n%s", err, diff)
@@ -166,7 +170,7 @@ func TestNoteSurvivesFinishStrategies(t *testing.T) {
 			}
 			target := "develop"
 			if strategy == "rebase" {
-				out, err := testutil.RunGit(t, dir, "log", "--format=%H", "--fixed-strings", "--grep=git-flow note: feature/example", "develop")
+				out, err := testutil.RunGit(t, dir, "log", "--format=%H", "--fixed-strings", "--grep=docs(note): branch feature/example initial commit", "develop")
 				if err != nil || strings.TrimSpace(out) == "" {
 					t.Fatalf("find rewritten anchor: %v\n%s", err, out)
 				}
@@ -261,7 +265,7 @@ func TestNoteSurvivesConflictContinuation(t *testing.T) {
 			}
 			target := "develop"
 			if operation == "update" {
-				out, err := testutil.RunGit(t, dir, "log", "--format=%H", "--fixed-strings", "--grep=git-flow note: feature/example", "feature/example")
+				out, err := testutil.RunGit(t, dir, "log", "--format=%H", "--fixed-strings", "--grep=docs(note): branch feature/example initial commit", "feature/example")
 				if err != nil || strings.TrimSpace(out) == "" {
 					t.Fatalf("find anchor: %v\n%s", err, out)
 				}
