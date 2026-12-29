@@ -17,113 +17,46 @@ import (
 // setupGitFlowAVH sets up git-flow-avh configuration in the test repository
 func setupGitFlowAVH(t *testing.T, dir string) {
 	// Set git-flow-avh configuration
-	cmd := exec.Command("git", "config", "gitflow.branch.master", "main")
-	cmd.Dir = dir
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("Failed to set gitflow.branch.master: %v", err)
+	configs := [][2]string{
+		{"gitflow.branch.master", "main"},
+		{"gitflow.branch.develop", "dev"},
+		{"gitflow.prefix.feature", "feat/"},
+		{"gitflow.prefix.release", "rel/"},
+		{"gitflow.prefix.hotfix", "fix/"},
 	}
-
-	cmd = exec.Command("git", "config", "gitflow.branch.develop", "dev")
-	cmd.Dir = dir
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("Failed to set gitflow.branch.develop: %v", err)
-	}
-
-	cmd = exec.Command("git", "config", "gitflow.prefix.feature", "feat/")
-	cmd.Dir = dir
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("Failed to set gitflow.prefix.feature: %v", err)
-	}
-
-	cmd = exec.Command("git", "config", "gitflow.prefix.release", "rel/")
-	cmd.Dir = dir
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("Failed to set gitflow.prefix.release: %v", err)
-	}
-
-	cmd = exec.Command("git", "config", "gitflow.prefix.hotfix", "fix/")
-	cmd.Dir = dir
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("Failed to set gitflow.prefix.hotfix: %v", err)
+	for _, config := range configs {
+		if _, err := testutil.RunGit(t, dir, "config", config[0], config[1]); err != nil {
+			t.Fatalf("Failed to set %s: %v", config[0], err)
+		}
 	}
 }
 
 // runGitFlow runs the git-flow command with the given arguments
 func runGitFlow(t *testing.T, dir string, args ...string) (string, error) {
-	gitFlowPath := testutil.GitFlowPath()
-
-	// Run the git-flow command
-	cmd := exec.Command(gitFlowPath, args...)
-	cmd.Dir = dir
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	err := cmd.Run()
-
-	// Return the combined output
-	return stdout.String() + stderr.String(), err
+	return testutil.RunGitFlow(t, dir, args...)
 }
 
 // runGitFlowWithInput runs the git-flow command with the given arguments and input
 func runGitFlowWithInput(t *testing.T, dir string, input string, args ...string) (string, error) {
-	gitFlowPath := testutil.GitFlowPath()
-
-	// Run the git-flow command
-	cmd := exec.Command(gitFlowPath, args...)
-	cmd.Dir = dir
-
-	// Set up input
-	stdin, err := cmd.StdinPipe()
-	if err != nil {
-		t.Fatalf("Failed to get stdin pipe: %v", err)
-	}
-
-	// Set up output
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-
-	// Start the command
-	if err := cmd.Start(); err != nil {
-		t.Fatalf("Failed to start command: %v", err)
-	}
-
-	// Write input
-	io.WriteString(stdin, input)
-	stdin.Close()
-
-	// Wait for the command to finish
-	err = cmd.Wait()
-
-	// Return the combined output
-	return stdout.String() + stderr.String(), err
+	return testutil.RunGitFlowWithInput(t, dir, input, args...)
 }
 
 // getGitConfig gets the Git configuration value for the given key
 func getGitConfig(t *testing.T, dir string, key string) string {
-	cmd := exec.Command("git", "config", "--get", key)
-	cmd.Dir = dir
-	var stdout bytes.Buffer
-	cmd.Stdout = &stdout
-	err := cmd.Run()
+	stdout, err := testutil.RunGit(t, dir, "config", "--get", key)
 	if err != nil {
 		return ""
 	}
-	return strings.TrimSpace(stdout.String())
+	return strings.TrimSpace(stdout)
 }
 
 // getGitConfigWithScope gets a Git config value at a specific scope
 func getGitConfigWithScope(t *testing.T, dir string, key string, scope string) string {
-	args := []string{"config", "--" + scope, "--get", key}
-	cmd := exec.Command("git", args...)
-	cmd.Dir = dir
-	var stdout bytes.Buffer
-	cmd.Stdout = &stdout
-	err := cmd.Run()
+	stdout, err := testutil.RunGit(t, dir, "config", "--"+scope, "--get", key)
 	if err != nil {
 		return ""
 	}
-	return strings.TrimSpace(stdout.String())
+	return strings.TrimSpace(stdout)
 }
 
 // getGitConfigFromFile reads a config value from a specific file
@@ -140,22 +73,12 @@ func getGitConfigFromFile(t *testing.T, filePath string, key string) string {
 
 // runGitFlowWithEnv runs git-flow with custom environment variables.
 func runGitFlowWithEnv(t *testing.T, dir string, env []string, args ...string) (string, error) {
-	gitFlowPath := testutil.GitFlowPath()
-	cmd := exec.Command(gitFlowPath, args...)
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), env...)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	err := cmd.Run()
-	return stdout.String() + stderr.String(), err
+	return testutil.RunGitFlowWithEnv(t, dir, env, args...)
 }
 
 // branchExists checks if a branch exists in the repository
 func branchExists(t *testing.T, dir string, branch string) bool {
-	cmd := exec.Command("git", "show-ref", "--verify", "--quiet", "refs/heads/"+branch)
-	cmd.Dir = dir
-	err := cmd.Run()
+	_, err := testutil.RunGit(t, dir, "show-ref", "--verify", "--quiet", "refs/heads/"+branch)
 	return err == nil
 }
 
@@ -232,9 +155,7 @@ func TestInitWithAVHConfig(t *testing.T) {
 	setupGitFlowAVH(t, dir)
 
 	// Add tag configuration to git-flow-avh setup
-	cmd := exec.Command("git", "config", "gitflow.prefix.versiontag", "ver-")
-	cmd.Dir = dir
-	if err := cmd.Run(); err != nil {
+	if _, err := testutil.RunGit(t, dir, "config", "gitflow.prefix.versiontag", "ver-"); err != nil {
 		t.Fatalf("Failed to set gitflow.prefix.versiontag: %v", err)
 	}
 
@@ -725,6 +646,12 @@ func TestInitWithGlobalScope(t *testing.T) {
 	if localVersion != "" {
 		t.Errorf("Expected gitflow.version to NOT be in local config, got: %s", localVersion)
 	}
+
+	// A later workflow must be able to use the system-scoped configuration,
+	// not merely write it during initialization.
+	if output, err := runGitFlowWithEnv(t, dir, env, "feature", "start", "system-scope"); err != nil {
+		t.Fatalf("Feature start could not use system configuration: %v\nOutput: %s", err, output)
+	}
 }
 
 // TestInitWithFileScope tests that --file flag stores config in the specified file.
@@ -882,6 +809,13 @@ func TestInitWithSystemScope(t *testing.T) {
 	version := getGitConfigFromFile(t, systemConfigFile, "gitflow.version")
 	if version != "1.0" {
 		t.Errorf("Expected gitflow.version in system config to be '1.0', got: %s", version)
+	}
+
+	// System-scoped configuration must also participate in normal Git reads;
+	// writing the file alone would not establish that git-flow can use it.
+	output, err = testutil.RunGitWithEnv(t, dir, env, "config", "--get", "gitflow.version")
+	if err != nil || strings.TrimSpace(output) != "1.0" {
+		t.Fatalf("System configuration was not visible to Git: %v\nOutput: %s", err, output)
 	}
 
 	// Verify config is NOT in local scope
@@ -1283,9 +1217,9 @@ func isolatedConfigEnv() []string {
 	return []string{"GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_CONFIG_SYSTEM=" + os.DevNull}
 }
 
-// exitCodeOf extracts the process exit code from the error returned by
-// runGitFlowWithEnv/runGitFlow (a raw *exec.ExitError). It fails the test if
-// err is nil or is not an *exec.ExitError.
+// exitCodeOf extracts the process exit code from the error returned by the
+// git-flow test helper. It accepts both the standard subprocess error and the
+// testutil wrapper used by the shared hermetic harness.
 func exitCodeOf(t *testing.T, err error) int {
 	t.Helper()
 	if err == nil {
@@ -1293,6 +1227,9 @@ func exitCodeOf(t *testing.T, err error) int {
 	}
 	if ee, ok := err.(*exec.ExitError); ok {
 		return ee.ExitCode()
+	}
+	if ee, ok := err.(*testutil.ExitError); ok {
+		return ee.ExitCode
 	}
 	t.Fatalf("Expected *exec.ExitError, got %T: %v", err, err)
 	return 0

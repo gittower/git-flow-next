@@ -1,10 +1,10 @@
 package config_test
 
 import (
-	"os/exec"
 	"testing"
 
 	"github.com/gittower/git-flow-next/internal/config"
+	"github.com/gittower/git-flow-next/test/testutil"
 )
 
 // setDottedConfig writes the given git config key/value pairs and marks the
@@ -13,16 +13,12 @@ import (
 func setDottedConfig(t *testing.T, dir string, kv map[string]string) {
 	t.Helper()
 	for key, value := range kv {
-		cmd := exec.Command("git", "config", key, value)
-		cmd.Dir = dir
-		if err := cmd.Run(); err != nil {
+		if _, err := testutil.RunGit(t, dir, "config", key, value); err != nil {
 			t.Fatalf("Failed to set git config %s: %v", key, err)
 		}
 	}
 	// Mark the repo as initialized so the branch keys are parsed.
-	cmd := exec.Command("git", "config", "gitflow.version", "1.0")
-	cmd.Dir = dir
-	if err := cmd.Run(); err != nil {
+	if _, err := testutil.RunGit(t, dir, "config", "gitflow.version", "1.0"); err != nil {
 		t.Fatalf("Failed to set gitflow version: %v", err)
 	}
 }
@@ -202,15 +198,11 @@ func TestLoadConfigMixedCaseDottedName(t *testing.T) {
 		{"gitflow.branch.Custom.Main.type", "base"},
 		{"gitflow.branch.custom.main.parent", "production"},
 	} {
-		cmd := exec.Command("git", "config", kv.key, kv.value)
-		cmd.Dir = dir
-		if err := cmd.Run(); err != nil {
+		if _, err := testutil.RunGit(t, dir, "config", kv.key, kv.value); err != nil {
 			t.Fatalf("Failed to set git config %s: %v", kv.key, err)
 		}
 	}
-	cmd := exec.Command("git", "config", "gitflow.version", "1.0")
-	cmd.Dir = dir
-	if err := cmd.Run(); err != nil {
+	if _, err := testutil.RunGit(t, dir, "config", "gitflow.version", "1.0"); err != nil {
 		t.Fatalf("Failed to set gitflow version: %v", err)
 	}
 

@@ -1,8 +1,6 @@
 package cmd_test
 
 import (
-	"bytes"
-	"os/exec"
 	"strings"
 	"testing"
 
@@ -171,20 +169,11 @@ func TestFinishFeatureBranchKeepLocal(t *testing.T) {
 		t.Fatalf("Failed to commit file: %v", err)
 	}
 
-	// Get path to the git-flow binary
-	gitFlowPath := testutil.GitFlowPath()
-
 	// Finish the feature branch with keeplocal option
-	cmd := exec.Command(gitFlowPath, "feature", "finish", "keep-local-test", "--keeplocal")
-	cmd.Dir = dir
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	err = cmd.Run()
+	output, err = testutil.RunGitFlow(t, dir, "feature", "finish", "keep-local-test", "--keeplocal")
 	if err != nil {
-		t.Fatalf("Failed to finish feature branch: %v\nOutput: %s", err, stdout.String()+stderr.String())
+		t.Fatalf("Failed to finish feature branch: %v\nOutput: %s", err, output)
 	}
-	output = stdout.String() + stderr.String()
 
 	// Verify that we're now on develop branch
 	currentBranch := testutil.GetCurrentBranch(t, dir)
@@ -269,20 +258,11 @@ func TestFinishFeatureBranchKeepRemote(t *testing.T) {
 		t.Fatalf("Failed to push feature branch: %v", err)
 	}
 
-	// Get path to the git-flow binary
-	gitFlowPath := testutil.GitFlowPath()
-
 	// Finish the feature branch with keepremote option
-	cmd := exec.Command(gitFlowPath, "feature", "finish", "keep-remote-test", "--keepremote")
-	cmd.Dir = dir
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	err = cmd.Run()
+	output, err = testutil.RunGitFlow(t, dir, "feature", "finish", "keep-remote-test", "--keepremote")
 	if err != nil {
-		t.Fatalf("Failed to finish feature branch: %v\nOutput: %s", err, stdout.String()+stderr.String())
+		t.Fatalf("Failed to finish feature branch: %v\nOutput: %s", err, output)
 	}
-	output = stdout.String() + stderr.String()
 
 	// Verify that we're now on develop branch
 	currentBranch := testutil.GetCurrentBranch(t, dir)

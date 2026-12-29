@@ -2,7 +2,6 @@ package config_test
 
 import (
 	"os"
-	"os/exec"
 	"testing"
 
 	"github.com/gittower/git-flow-next/internal/config"
@@ -22,9 +21,7 @@ func setupTestRepo(t *testing.T) string {
 	}
 
 	run := func(args ...string) {
-		cmd := exec.Command("git", args...)
-		cmd.Dir = dir
-		if err := cmd.Run(); err != nil {
+		if _, err := testutil.RunGit(t, dir, args...); err != nil {
 			t.Fatalf("git %v failed: %v", args, err)
 		}
 	}
@@ -43,9 +40,7 @@ func cleanupTestRepo(t *testing.T, dir string) {
 // setConfig sets a git config value in dir.
 func setConfig(t *testing.T, dir, key, value string) {
 	t.Helper()
-	cmd := exec.Command("git", "config", key, value)
-	cmd.Dir = dir
-	if err := cmd.Run(); err != nil {
+	if _, err := testutil.RunGit(t, dir, "config", key, value); err != nil {
 		t.Fatalf("Failed to set git config %s: %v", key, err)
 	}
 }

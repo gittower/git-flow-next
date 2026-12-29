@@ -18,6 +18,15 @@ For general testing conventions and patterns, see [TESTING_GUIDELINES.md](TESTIN
 
 All tests use temporary Git repositories created through test utilities.
 
+Test packages that use Git call `testutil.IsolateGitConfig` from `TestMain`.
+Their Git commands do not read the developer's global or system Git
+configuration, including signing settings. Repository-local configuration
+written by a test is still used. To test a specific global or system scope,
+create a temporary config file and pass it through `RunGitWithEnv` or
+`RunGitFlowWithEnv`; never point a test at the real user or system config.
+Signing tests must also use a temporary `GNUPGHOME`. Other inherited environment
+variables are not generally isolated.
+
 ```go
 func TestExample(t *testing.T) {
     // Setup temporary repository
@@ -42,7 +51,9 @@ Available in `test/testutil/git.go`:
 - `SetupTestRepoWithRemote(t *testing.T) (string, string)` - Creates repo with local remote
 - `CleanupTestRepo(t *testing.T, dir string)` - Removes temporary repository
 - `RunGit(t *testing.T, dir string, args ...string)` - Executes Git commands
+- `RunGitWithEnv(t *testing.T, dir string, env []string, args ...string)` - Executes Git with explicit environment overrides
 - `RunGitFlow(t *testing.T, dir string, args ...string)` - Executes git-flow commands
+- `RunGitFlowWithEnv(t *testing.T, dir string, env []string, args ...string)` - Executes git-flow with explicit environment overrides
 - `WriteFile(t *testing.T, dir string, name string, content string)` - Creates files
 - `BranchExists(t *testing.T, dir string, branch string) bool` - Checks branch existence
 - `GetCurrentBranch(t *testing.T, dir string) string` - Gets current branch name

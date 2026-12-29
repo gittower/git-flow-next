@@ -33,6 +33,34 @@ func init() {
 	gitFlowPath = filepath.Join(wd, "git-flow")
 }
 
+// IsolateGitConfig prevents test processes and their children from inheriting
+// the developer's Git configuration. Call it from TestMain before running tests.
+func IsolateGitConfig() {
+	for _, entry := range os.Environ() {
+		key, _, ok := strings.Cut(entry, "=")
+		if ok && isGitConfigEnvironmentKey(key) {
+			_ = os.Unsetenv(key)
+		}
+	}
+
+	_ = os.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	_ = os.Setenv("GIT_CONFIG_SYSTEM", os.DevNull)
+	_ = os.Setenv("GIT_EDITOR", ":")
+	_ = os.Setenv("GIT_TERMINAL_PROMPT", "0")
+	_ = os.Setenv("GIT_PAGER", "cat")
+}
+
+func isGitConfigEnvironmentKey(key string) bool {
+	return key == "GIT_CONFIG" ||
+		key == "GIT_CONFIG_PARAMETERS" ||
+		key == "GIT_CONFIG_COUNT" ||
+		key == "GIT_CONFIG_SYSTEM" ||
+		key == "GIT_CONFIG_GLOBAL" ||
+		key == "GIT_CONFIG_NOSYSTEM" ||
+		strings.HasPrefix(key, "GIT_CONFIG_KEY_") ||
+		strings.HasPrefix(key, "GIT_CONFIG_VALUE_")
+}
+
 // BuildGitFlow compiles the git-flow binary into a temporary directory and
 // points RunGitFlow at it, so tests never execute a stale or missing binary.
 // If the GIT_FLOW_PATH environment variable is set, no build is performed and
@@ -104,10 +132,6 @@ func RunGitWithEnv(t *testing.T, dir string, env []string, args ...string) (stri
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), env...)
-	// Set GIT_EDITOR to colon (:) to prevent interactive editor from opening.
-	// The colon is a shell builtin that does nothing and returns success.
-	// Appended last so it always wins over any caller-supplied GIT_EDITOR
-	// (exec dedups env keeping the final value), keeping git non-interactive.
 	cmd.Env = append(cmd.Env, "GIT_EDITOR=:")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -118,8 +142,8 @@ func RunGitWithEnv(t *testing.T, dir string, env []string, args ...string) (stri
 
 // gitFlowEnv assembles the environment for a git-flow subprocess.
 //
-// Order matters, and it is: the test process environment, then an empty
-// GIT_FLOW_CD_FILE, then the caller's extra env, then GIT_EDITOR=: last.
+// Order matters: the test process environment, then an empty GIT_FLOW_CD_FILE,
+// then the caller's extra env, then GIT_EDITOR=: last.
 // exec dedups env keeping the FINAL value of a key, so:
 //   - the ambient GIT_FLOW_CD_FILE of a developer who exported the variable is
 //     neutralized for every test that does not opt in — otherwise each run would
@@ -201,10 +225,16 @@ func RunGitFlowStreamsWithEnv(t *testing.T, dir string, env []string, args ...st
 
 // RunGitFlowWithInput runs a git-flow command with the provided input and returns its output
 func RunGitFlowWithInput(t *testing.T, dir string, input string, args ...string) (string, error) {
+	return RunGitFlowWithInputAndEnv(t, dir, input, nil, args...)
+}
+
+// RunGitFlowWithInputAndEnv runs git-flow with input and explicit subprocess
+// environment overrides.
+func RunGitFlowWithInputAndEnv(t *testing.T, dir string, input string, env []string, args ...string) (string, error) {
 	cmd := exec.Command(gitFlowPath, args...)
 	cmd.Dir = dir
 	cmd.Stdin = strings.NewReader(input)
-	cmd.Env = gitFlowEnv(nil)
+	cmd.Env = gitFlowEnv(env)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		if exitErr, ok := err.(*exec.ExitError); ok {

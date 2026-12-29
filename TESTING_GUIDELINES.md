@@ -278,12 +278,48 @@ Available in `test/testutil/git.go`:
 - `SetupTestRepo(t *testing.T) string` - Creates temporary Git repository
 - `CleanupTestRepo(t *testing.T, dir string)` - Removes temporary repository
 - `RunGit(t *testing.T, dir string, args ...string)` - Executes Git commands
+- `RunGitWithEnv(t *testing.T, dir string, env []string, args ...string)` - Executes Git with explicit environment overrides
 - `RunGitFlow(t *testing.T, dir string, args ...string)` - Executes git-flow commands
+- `RunGitFlowWithEnv(t *testing.T, dir string, env []string, args ...string)` - Executes git-flow with explicit environment overrides
+- `RunGitFlowWithInputAndEnv(t *testing.T, dir string, input string, env []string, args ...string)` - Executes git-flow with input and environment overrides
 - `WriteFile(t *testing.T, dir string, name string, content string)` - Creates files
 - `BranchExists(t *testing.T, dir string, branch string) bool` - Checks branch existence
 - `GetCurrentBranch(t *testing.T, dir string) string` - Gets current branch name
 - `AddRemote(t *testing.T, dir, name string, bare bool) (string, error)` - Adds a remote repository
 - `SetupTestRepoWithRemote(t *testing.T) (string, string)` - Creates repo with local remote
+
+### Git Configuration Isolation
+
+Each test package that uses Git must call `testutil.IsolateGitConfig()` in
+`TestMain` before running tests. Git commands in the test process and its
+children then ignore the developer's global and system configuration:
+
+- `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_SYSTEM` point to the platform null device
+- inherited Git config injection variables are removed
+- editor, pager, and terminal-prompt behavior is non-interactive
+
+Git commands launched internally by the production code under test inherit
+the same defaults. Setup happens before tests run and does not change the
+parent shell or the developer's Git configuration. It does not isolate all
+environment variables or prevent an explicitly signed operation from using
+the inherited GPG home.
+
+Repository-local configuration remains available and should be the default way
+to configure a test. Tests that specifically need a global or system scope must
+create a temporary config file and pass it explicitly through the subprocess
+environment:
+
+```go
+env := []string{"GIT_CONFIG_GLOBAL=" + filepath.Join(t.TempDir(), "gitconfig")}
+output, err := testutil.RunGitWithEnv(t, dir, env, "config", "--global", "example.key", "value")
+```
+
+Use `RunGitFlowWithEnv` or `RunGitFlowWithInputAndEnv` for the equivalent
+git-flow case. A temporary system config can similarly be selected with
+`GIT_CONFIG_SYSTEM`. Explicit signing tests must configure signing locally
+and pass an ephemeral `GNUPGHOME` to each signing subprocess; they must not
+alter the real global Git config or GPG home. Do not use `os.Setenv`,
+`os.Unsetenv`, or `os.Chdir` during test execution.
 
 For detailed examples of creating merge conflicts, setting up remotes, and verifying Git states, see [GIT_TEST_SCENARIOS.md](GIT_TEST_SCENARIOS.md).
 
