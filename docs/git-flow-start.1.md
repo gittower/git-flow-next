@@ -74,7 +74,7 @@ If worktree creation fails *after* the branch was created — a full disk, a per
 
 ## BRANCH NOTES
 
-Notes are opt-in. `--note`, `gitflow.notes.enabled`, or `gitflow.branch.<type>.note` creates an empty anchor commit on the new branch, including when a worktree is created. Its subject follows the conventional-commit form `docs(note): branch <full-branch-name> initial commit`. The branch-type setting overrides the global setting, and the command-line flag overrides both. Notes are not added retroactively to existing branches.
+Notes are opt-in. `--note`, `gitflow.notes.enabled`, or `gitflow.branch.<type>.note` creates an empty anchor commit on the new branch, including when a worktree is created. Its subject follows the conventional-commit form `docs(git): note anchor for branch <full-branch-name>`. The branch-type setting overrides the global setting, and the command-line flag overrides both. Notes are not added retroactively to existing branches.
 
 If `gitflow.notes.template` names a file, its contents become the initial note on the anchor. Relative paths are resolved against the current worktree root. Without that setting, the optional default is `gitflow/notes-template` under Git's common repository directory (normally `.git/gitflow/notes-template`). A missing default is fine; a missing explicitly configured file is an error. Without a template there is no note yet: use `git notes add <anchor-commit>` to add one.
 

@@ -11,7 +11,7 @@ import (
 const branchNoteRef = "refs/notes/gitflow-branches"
 
 func noteAnchorSubject(branch string) string {
-	return "docs(note): branch " + branch + " initial commit"
+	return "docs(git): note anchor for branch " + branch
 }
 
 // CreateNoteAnchor creates a discoverable empty commit without committing staged
@@ -46,7 +46,7 @@ func (r *Repo) noteAnchorCandidates(branch, parent string) ([][2]string, error) 
 	var candidates [][2]string
 	for _, line := range strings.Split(string(out), "\n") {
 		fields := strings.SplitN(line, "\x00", 2)
-		if len(fields) == 2 && strings.HasPrefix(fields[1], "docs(note): branch ") && strings.HasSuffix(fields[1], " initial commit") {
+		if len(fields) == 2 && strings.HasPrefix(fields[1], "docs(git): note anchor for branch ") {
 			candidates = append(candidates, [2]string{fields[0], fields[1]})
 		}
 	}
@@ -72,7 +72,7 @@ func (r *Repo) NoteAnchor(branch, parent string) (string, error) {
 		return "", err
 	}
 	for _, candidate := range candidates {
-		name := strings.TrimSuffix(strings.TrimPrefix(candidate[1], "docs(note): branch "), " initial commit")
+		name := strings.TrimPrefix(candidate[1], "docs(git): note anchor for branch ")
 		if blob := metadata[candidate[0]]; blob != "" {
 			cmd := r.gitCmd("cat-file", "blob", blob)
 			out, err := cmd.CombinedOutput()
