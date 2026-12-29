@@ -66,6 +66,31 @@ func UpdateBranchFromParentWithMessage(repo *git.Repo, branchName string, parent
 		return &errors.GitError{Operation: fmt.Sprintf("merge %s into %s", parentBranch, branchName), Err: mergeErr}
 	}
 
+	if state != nil && state.NoteAnchor != "" && strings.EqualFold(strategy, "rebase") {
+		anchor, err := repo.RebasedNoteAnchor(branchName, parentBranch, state.NoteAnchor)
+		if err != nil {
+			return err
+		}
+		if anchor == "" {
+			return fmt.Errorf("rebased branch %s no longer contains its note anchor %s", branchName, state.NoteAnchor)
+		}
+		state.NoteDestination = anchor
+		state.CurrentStep = "preserve_note"
+		if saveState {
+			if err := mergestate.SaveMergeState(repo, state); err != nil {
+				return &errors.GitError{Operation: "save merge state", Err: err}
+			}
+		}
+		if err := repo.CopyNoteAnchor(state.NoteAnchor, anchor); err != nil {
+			return err
+		}
+		if saveState {
+			if err := mergestate.ClearMergeState(repo); err != nil {
+				return &errors.GitError{Operation: "clear merge state", Err: err}
+			}
+		}
+	}
+
 	fmt.Printf("Successfully updated branch '%s' from '%s'\n", branchName, parentBranch)
 	return nil
 }

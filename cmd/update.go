@@ -198,6 +198,12 @@ func executeUpdate(repo *git.Repo, branchType string, name string, useRebase, co
 		CurrentStep:    "merge",
 		FullBranchName: branchName,
 	}
+	if strategy == strategyRebase && detectedBranchType != "" {
+		state.NoteAnchor, err = repo.NoteAnchor(branchName, parentBranch)
+		if err != nil {
+			return err
+		}
+	}
 
 	// If we detected a branch type, run with hooks
 	if detectedBranchType != "" {
@@ -231,6 +237,16 @@ func executeUpdate(repo *git.Repo, branchType string, name string, useRebase, co
 // branch deletion — then clears the merge state. A rebase that re-conflicts on a
 // later replayed commit stays resumable (UnresolvedConflictsError, state kept).
 func handleUpdateContinue(repo *git.Repo, state *mergestate.MergeState) error {
+	if state.CurrentStep == stepPreserveNote {
+		if err := repo.CopyNoteAnchor(state.NoteAnchor, state.NoteDestination); err != nil {
+			return err
+		}
+		if err := mergestate.ClearMergeState(repo); err != nil {
+			return &errors.GitError{Operation: "clear merge state", Err: err}
+		}
+		fmt.Printf("Successfully updated branch '%s' from '%s'\n", state.FullBranchName, state.ParentBranch)
+		return nil
+	}
 	if repo.HasConflicts() {
 		return &errors.UnresolvedConflictsError{}
 	}
@@ -258,6 +274,19 @@ func handleUpdateContinue(repo *git.Repo, state *mergestate.MergeState) error {
 		mergeMsg := fmt.Sprintf("Merge branch '%s' into %s", state.ParentBranch, state.FullBranchName)
 		if err := repo.Commit(mergeMsg, state.NoVerify); err != nil {
 			return &errors.GitError{Operation: "commit merge", Err: err}
+		}
+	}
+
+	if state.NoteAnchor != "" && state.MergeStrategy == strategyRebase {
+		if err := findRebasedNoteDestination(repo, state); err != nil {
+			return err
+		}
+		state.CurrentStep = stepPreserveNote
+		if err := mergestate.SaveMergeState(repo, state); err != nil {
+			return &errors.GitError{Operation: "save merge state", Err: err}
+		}
+		if err := repo.CopyNoteAnchor(state.NoteAnchor, state.NoteDestination); err != nil {
+			return err
 		}
 	}
 

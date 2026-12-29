@@ -20,6 +20,8 @@ The top-level **update** and **rebase** shorthands use the base-branch fallback 
 
 The update operation merges or rebases changes from the parent branch into the target branch, keeping it current with the latest development.
 
+For a branch started with a note anchor, a rebase copies its note to the rewritten anchor. The original note is retained. A conflicting destination note is never overwritten.
+
 If a conflict occurs, the update saves a persistent state file and can be resumed with **--continue** or rolled back with **--abort** after resolving the conflict — the same resume/abort model as **git-flow finish** and **git-flow integrate**. The **--continue**/**--abort** flags act only on an in-progress update; an in-progress finish or integrate is never affected.
 
 ## ARGUMENTS

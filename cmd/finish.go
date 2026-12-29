@@ -65,6 +65,7 @@ import (
 // Step constants
 const (
 	stepMerge          = "merge"
+	stepPreserveNote   = "preserve_note"
 	stepCreateTag      = "create_tag"
 	stepUpdateChildren = "update_children"
 	stepDeleteBranch   = "delete_branch"
@@ -292,6 +293,17 @@ func executeFinish(repo *git.Repo, branchType string, name string, continueOp bo
 	if err := runFetchSyncPreflight(repo, cfg, branchType, cfg.Remote, name, shortName, branchConfig.Parent, resolvedOptions.ShouldFetch, force, preflightOptions{tolerateAhead: true, parentSyncCheck: true}); err != nil {
 		return err
 	}
+	if resolvedOptions.ShouldFetch && repo.RemoteExists(cfg.Remote) {
+		hasCandidate, err := repo.HasNoteAnchorCandidate(name, branchConfig.Parent)
+		if err != nil {
+			return err
+		}
+		if hasCandidate {
+			if err := repo.FetchNotes(cfg.Remote); err != nil {
+				return err
+			}
+		}
+	}
 
 	// Enforce the --ff-only precondition. It runs here, after the fetch/sync
 	// preflight, so it judges the parent state that would actually be merged, and
@@ -513,6 +525,10 @@ func finishBranch(repo *git.Repo, cfg *config.Config, branchType string, name st
 		KeepWorktree:    worktreeOpts.Keep,
 		ForceWorktree:   worktreeOpts.Force,
 	}
+	state.NoteAnchor, err = repo.NoteAnchor(name, targetBranch)
+	if err != nil {
+		return err
+	}
 	if err := mergestate.SaveMergeState(repo, state); err != nil {
 		return &errors.GitError{Operation: "save merge state", Err: err}
 	}
@@ -531,6 +547,16 @@ func executeSteps(repo *git.Repo, cfg *config.Config, state *mergestate.MergeSta
 		switch state.CurrentStep {
 		case stepMerge:
 			err = handleMergeStep(repo, cfg, state, branchConfig, resolvedOptions)
+		case stepPreserveNote:
+			if state.MergeStrategy == strategyRebase {
+				err = repo.CopyNoteAnchor(state.NoteAnchor, state.NoteDestination)
+			} else {
+				err = repo.CopyNote(state.NoteAnchor, state.NoteDestination)
+			}
+			if err == nil {
+				state.CurrentStep = stepCreateTag
+				err = mergestate.SaveMergeState(repo, state)
+			}
 		case stepCreateTag:
 			err = handleCreateTagStep(repo, cfg, state, resolvedOptions)
 		case stepUpdateChildren:
@@ -615,6 +641,9 @@ func handleContinue(repo *git.Repo, cfg *config.Config, state *mergestate.MergeS
 				}
 			}
 
+			if err := findRebasedNoteDestination(repo, state); err != nil {
+				return err
+			}
 			// After successful rebase, checkout target and merge
 			err = repo.Checkout(state.ParentBranch)
 			if err != nil {
@@ -646,9 +675,19 @@ func handleContinue(repo *git.Repo, cfg *config.Config, state *mergestate.MergeS
 			if mergeOptions != nil && mergeOptions.SquashMessage != nil && *mergeOptions.SquashMessage != "" {
 				squashMsg = *mergeOptions.SquashMessage
 			}
-			err = repo.Commit(squashMsg, state.NoVerify)
+			if state.NoteAnchor != "" {
+				err = repo.CommitAllowEmpty(squashMsg, state.NoVerify)
+			} else {
+				err = repo.Commit(squashMsg, state.NoVerify)
+			}
 			if err != nil {
 				return &errors.GitError{Operation: "commit squashed changes", Err: err}
+			}
+			if state.NoteAnchor != "" {
+				state.NoteDestination, err = repo.CommitID("HEAD")
+				if err != nil {
+					return err
+				}
 			}
 
 		case strategyMerge:
@@ -674,6 +713,9 @@ func handleContinue(repo *git.Repo, cfg *config.Config, state *mergestate.MergeS
 
 		// Move to next step since merge conflicts are resolved and committed
 		state.CurrentStep = stepCreateTag
+		if state.NoteDestination != "" {
+			state.CurrentStep = stepPreserveNote
+		}
 		if err := mergestate.SaveMergeState(repo, state); err != nil {
 			return &errors.GitError{Operation: "save merge state", Err: err}
 		}
@@ -783,6 +825,9 @@ func handleContinue(repo *git.Repo, cfg *config.Config, state *mergestate.MergeS
 }
 
 func handleAbort(repo *git.Repo, state *mergestate.MergeState) error {
+	if state.CurrentStep == stepPreserveNote {
+		return &errors.InvalidInputError{Message: "the rewrite has completed; resolve the note conflict and use --continue"}
+	}
 	// Choose which git operation to abort. During the child-update step the
 	// in-progress operation uses the current child's downstream strategy, which
 	// can differ from the parent merge strategy in state.MergeStrategy. Aborting
@@ -930,6 +975,9 @@ func handleMergeStep(repo *git.Repo, cfg *config.Config, state *mergestate.Merge
 			mergeErr = repo.RebaseWithOptions(state.ParentBranch, resolvedOptions.PreserveMerges)
 		}
 		if mergeErr == nil {
+			if err := findRebasedNoteDestination(repo, state); err != nil {
+				return err
+			}
 			// 3. If rebase succeeds, checkout target and merge
 			err = repo.Checkout(state.ParentBranch)
 			if err != nil {
@@ -946,7 +994,17 @@ func handleMergeStep(repo *git.Repo, cfg *config.Config, state *mergestate.Merge
 	case strategySquash:
 		// Unreachable under --ff-only: a squash always writes a new commit, so the two
 		// are rejected as a conflicting combination before finish runs.
-		mergeErr = repo.MergeSquashWithMessage(state.FullBranchName, resolvedOptions.SquashMessage, resolvedOptions.NoVerify)
+		if state.NoteAnchor != "" {
+			mergeErr = repo.MergeSquashAllowEmpty(state.FullBranchName, resolvedOptions.SquashMessage, resolvedOptions.NoVerify)
+		} else {
+			mergeErr = repo.MergeSquashWithMessage(state.FullBranchName, resolvedOptions.SquashMessage, resolvedOptions.NoVerify)
+		}
+		if mergeErr == nil && state.NoteAnchor != "" {
+			state.NoteDestination, err = repo.CommitID("HEAD")
+			if err != nil {
+				return err
+			}
+		}
 	case strategyMerge:
 		if resolvedOptions.MergeMessage != "" {
 			expandedMsg := util.ExpandMessagePlaceholders(resolvedOptions.MergeMessage, state.FullBranchName, state.ParentBranch)
@@ -997,6 +1055,9 @@ func handleMergeStep(repo *git.Repo, cfg *config.Config, state *mergestate.Merge
 
 	// Move to next step (tag creation)
 	state.CurrentStep = stepCreateTag
+	if state.NoteDestination != "" {
+		state.CurrentStep = stepPreserveNote
+	}
 	if err := mergestate.SaveMergeState(repo, state); err != nil {
 		return &errors.GitError{Operation: "save merge state", Err: err}
 	}
@@ -1264,6 +1325,11 @@ func pushFinishedBranches(repo *git.Repo, cfg *config.Config, state *mergestate.
 			return &errors.GitError{Operation: fmt.Sprintf("push tag '%s'", resolvedOptions.TagName), Err: err}
 		}
 		fmt.Printf("  %s (tag) -> %s\n", resolvedOptions.TagName, remote)
+	}
+	if state.NoteAnchor != "" {
+		if err := repo.PushNotes(remote); err != nil {
+			return fmt.Errorf("finish completed and refs pushed, but notes synchronization failed: %w", err)
+		}
 	}
 
 	return nil

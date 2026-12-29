@@ -126,6 +126,14 @@ func registerBranchCommand(branchType string) {
 				Worktree:     startWorktree.create,
 				WorktreePath: startWorktree.path,
 			}
+			if cmd.Flags().Changed("note") {
+				value, _ := cmd.Flags().GetBool("note")
+				opts.Note = &value
+			} else if cmd.Flags().Changed("no-note") {
+				value, _ := cmd.Flags().GetBool("no-note")
+				value = !value
+				opts.Note = &value
+			}
 			opts.NoCD, _ = cmd.Flags().GetBool("no-cd")
 			opts.Quiet, _ = cmd.Flags().GetBool("quiet")
 
@@ -497,6 +505,8 @@ func addStartFlags(cmd *cobra.Command, worktree *startWorktreeIntent) {
 	// Fetch Flags
 	cmd.Flags().Bool("fetch", false, "Fetch from remote before creating branch")
 	cmd.Flags().Bool("no-fetch", false, "Don't fetch from remote before creating branch")
+	cmd.Flags().Bool("note", false, "Create an anchor for a branch note")
+	cmd.Flags().Bool("no-note", false, "Do not create a branch note anchor")
 
 	// Worktree Flags
 	addStartWorktreeFlags(cmd, worktree)

@@ -14,6 +14,8 @@ Publishes a local topic branch to the configured remote repository. This command
 
 After publishing, other team members can track this branch using `git flow <type> track`.
 
+For a branch started with notes, publish also merges and pushes `refs/notes/commits`. The notes push is non-forced; if synchronization fails, the branch may already have been published and the error says so.
+
 If no name is provided, the current branch is published (if it matches the specified branch type).
 
 The command will:

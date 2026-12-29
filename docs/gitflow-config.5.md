@@ -231,6 +231,16 @@ Define how the branch type participates in the workflow:
 : Branch type creates a worktree for new branches by default (topic branches only). With this set, **git flow *type* start** creates the branch in its own worktree instead of checking it out, at the path **gitflow.worktreePath** computes. **--worktree** and **--no-worktree** override it per command.
 : *Default*: false
 
+**note**
+: Override **gitflow.notes.enabled** for newly started branches of this topic type. **--note** and **--no-note** override both settings.
+: *Default*: inherited from **gitflow.notes.enabled**
+
+**gitflow.notes.enabled**
+: Enable note anchors for newly started topic branches. Defaults to false.
+
+**gitflow.notes.template**
+: File used for the anchor's initial note, relative to the current worktree root if not absolute. If unset, the optional default is `gitflow/notes-template` under Git's common directory. A missing configured file is an error; a missing default means no initial note.
+
 git-flow always writes **autoUpdate** and **tag** explicitly as **true** or **false**, so a configuration it wrote carries a line for both keys on every branch. **worktree** is written explicitly too, but for **topic branch types only**: a worktree default on a base branch has no effect, because **start** never creates one for a base branch, so writing it would only add noise. An absent key still reads as **false**; the difference is that an explicit local **false** shadows a **true** inherited from an outer config scope, whereas an absent key does not. This applies to any configuration git-flow writes, including **git flow init**.
 
 ## COMMAND OVERRIDES

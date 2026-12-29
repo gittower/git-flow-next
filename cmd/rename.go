@@ -69,6 +69,10 @@ func executeRename(repo *git.Repo, branchType string, oldName string, newName st
 	if err == nil {
 		return &errors.GitError{Operation: "rename branch", Err: fmt.Errorf("branch '%s' already exists", newFullBranchName)}
 	}
+	anchor, err := repo.NoteAnchor(oldFullBranchName, branchConfig.Parent)
+	if err != nil {
+		return err
+	}
 
 	// git branch -m handles every checkout state itself, including a branch
 	// checked out in the current worktree or in a linked one, which follows the
@@ -76,11 +80,13 @@ func executeRename(repo *git.Repo, branchType string, oldName string, newName st
 	if err := repo.RenameBranch(oldFullBranchName, newFullBranchName); err != nil {
 		return &errors.GitError{Operation: fmt.Sprintf("rename branch '%s' to '%s'", oldFullBranchName, newFullBranchName), Err: err}
 	}
-
 	// The ref has moved, so git-flow's per-branch state has to follow it. This
 	// runs only after RenameBranch succeeds: a refused or failed rename must
 	// leave config untouched.
 	migrateBranchState(repo, oldFullBranchName, newFullBranchName)
+	if err := repo.RenameNoteAnchor(anchor, newFullBranchName); err != nil {
+		return fmt.Errorf("branch was renamed, but its note identity could not be updated for anchor %s: %w", anchor, err)
+	}
 
 	fmt.Printf("Renamed branch '%s' to '%s'\n", oldFullBranchName, newFullBranchName)
 	return nil

@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/gittower/git-flow-next/internal/config"
 	"github.com/gittower/git-flow-next/internal/errors"
@@ -15,6 +16,8 @@ import (
 type StartOptions struct {
 	// ShouldFetch overrides the resolved fetch behavior; nil means "use config".
 	ShouldFetch *bool
+	// Note overrides the configured default for a branch note anchor.
+	Note *bool
 	// Worktree overrides the branch type's worktree default; nil means "use config".
 	Worktree *bool
 	// WorktreePath overrides the computed worktree path. A non-empty value
@@ -91,6 +94,24 @@ func start(repo *git.Repo, branchType string, name string, base string, opts Sta
 	// Get full branch name
 	fullBranchName := branchConfig.Prefix + name
 
+	createNote := false
+	if value, err := repo.GetConfig("gitflow.notes.enabled"); err == nil {
+		createNote = config.ParseBool(value)
+	}
+	if branchConfig.Note != nil {
+		createNote = *branchConfig.Note
+	}
+	if opts.Note != nil {
+		createNote = *opts.Note
+	}
+	template := ""
+	if createNote {
+		template, err = noteTemplate(repo)
+		if err != nil {
+			return err
+		}
+	}
+
 	// Get start point
 	startPoint := branchConfig.Parent
 	if branchConfig.StartPoint != "" {
@@ -128,7 +149,7 @@ func start(repo *git.Repo, branchType string, name string, base string, opts Sta
 
 	// Run start operation wrapped with hooks
 	return hooks.WithHooks(repo, branchType, hooks.HookActionStart, hookCtx, func() error {
-		return executeStart(repo, branchType, name, base, opts, createWorktree, cfg, branchConfig, fullBranchName, startPoint)
+		return executeStart(repo, branchType, name, base, opts, createWorktree, createNote, template, cfg, branchConfig, fullBranchName, startPoint)
 	})
 }
 
@@ -165,7 +186,7 @@ func validateWorktreeTarget(cfg *config.Config, repo *git.Repo, branch string, p
 }
 
 // executeStart performs the actual start operation (called within hooks wrapper)
-func executeStart(repo *git.Repo, branchType string, name string, base string, opts StartOptions, createWorktree bool, cfg *config.Config, branchConfig config.BranchConfig, fullBranchName string, startPoint string) error {
+func executeStart(repo *git.Repo, branchType string, name string, base string, opts StartOptions, createWorktree bool, createNote bool, template string, cfg *config.Config, branchConfig config.BranchConfig, fullBranchName string, startPoint string) error {
 	// Determine if we should fetch using the shared resolver (default true for start):
 	// Layer 1 default -> gitflow.<type>.start.fetch config -> CLI flag.
 	remoteName := cfg.Remote
@@ -176,6 +197,10 @@ func executeStart(repo *git.Repo, branchType string, name string, base string, o
 			// Non-fatal: a failed fetch is a warning; start has no sync gate.
 			if err := repo.Fetch(remoteName); err != nil {
 				fmt.Fprintf(os.Stderr, "Warning: %v\n", err)
+			} else if createNote {
+				if err := repo.FetchNotes(remoteName); err != nil {
+					return err
+				}
 			}
 		}
 	}
@@ -218,6 +243,15 @@ func executeStart(repo *git.Repo, branchType string, name string, base string, o
 			// repairs, and the user can retry with 'git flow worktree add'.
 			return err
 		}
+		if createNote {
+			worktreeRepo, err := git.Open(target)
+			if err != nil {
+				return err
+			}
+			if err := worktreeRepo.CreateNoteAnchor(fullBranchName, template); err != nil {
+				return err
+			}
+		}
 		fmt.Printf("Created worktree for branch '%s' at %s\n", fullBranchName, target)
 		fmt.Printf("To switch to it: cd %s\n", target)
 		printShellInitTip(opts.Quiet)
@@ -228,6 +262,29 @@ func executeStart(repo *git.Repo, branchType string, name string, base string, o
 				fmt.Fprintf(os.Stderr, "Warning: %v\n", err)
 			}
 		}
+	} else if createNote {
+		if err := repo.CreateNoteAnchor(fullBranchName, template); err != nil {
+			return err
+		}
 	}
 	return nil
+}
+
+// noteTemplate validates an explicitly configured path before creating a branch.
+// The default is optional; an explicitly configured missing file is an error.
+func noteTemplate(repo *git.Repo) (string, error) {
+	path, err := repo.GetConfig("gitflow.notes.template")
+	explicit := err == nil && path != ""
+	if !explicit {
+		path = filepath.Join(repo.CommonGitDir(), "gitflow", "notes-template")
+	} else if !filepath.IsAbs(path) {
+		path = filepath.Join(repo.WorkTree(), path)
+	}
+	if _, err := os.ReadFile(path); err != nil {
+		if !explicit && os.IsNotExist(err) {
+			return "", nil
+		}
+		return "", fmt.Errorf("read note template %q: %w", path, err)
+	}
+	return path, nil
 }

@@ -12,6 +12,8 @@ git-flow-track - Track a remote topic branch locally
 
 Creates a local branch that tracks a remote topic branch. This command is useful when you want to collaborate on a branch that was started by another team member. A configured remote is required; the command will fail with a clear error if no remote is available.
 
+If the remote branch has a git-flow note anchor, track also fetches and merges `refs/notes/commits`. If this fails, the local tracking branch has already been created; the error reports that partial result.
+
 The command will:
 
 1. Fetch the latest changes from the remote repository
